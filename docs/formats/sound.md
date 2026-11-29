@@ -412,7 +412,9 @@ the parts of the entry's equipment record (0x3B5D90: the record at the entry + 0
   one).
 
 So a fitted muffler or turbo kit changes the exhaust heard: another muffler names another bank for 574 of the 722 cars
-(`sound_equipped_cars_on_disc`; the stock parts name the same files for all 722).
+(`sound_equipped_cars_on_disc`; the stock parts name the same files for all 722). A race enters each car's sound
+from the equipment it races with: a garage car's record, an opponent's own parts, as sold for a car without any
+(`sound_race_fitted_parts_on_disc`).
 
 All 722 cars' two files are on the US disc (383 different numbers; 259 cars are turbo), e.g.
 the Isuzu 117 Coupe: `sound/engine/55201` and `sound/normal0/55201`. The wind's bank is
