@@ -3,6 +3,7 @@
 #include "test_framework.h"
 
 #include "formats/model/gtm1.h"
+#include "formats/model/car_model.h"
 #include "gt4r/formats/course/course_file.h"
 #include "gt4r/formats/course/runway.h"
 #include "gt4r/formats/db/specdb.h"
@@ -809,6 +810,7 @@ TEST(disc_car_wheel_flaps) {
         // The survey: the race bodies whose programs call the flap callbacks, and the wheels.
         std::string list;
         size_t bodies = 0;
+        for (const std::string& d : disc->volume().list_dir("car/")) { std::printf("dir %s:", d.c_str()); int n = 0; for (auto& x : disc->volume().list_dir("car/" + d)) if (n++ < 8) std::printf(" %s", x.c_str()); std::printf(" (%d)\n", n); }
         for (const std::string& name : disc->volume().list_dir("car/lod/")) {
             if (name.find('.') != std::string::npos) continue;
             const gt3r::Volume::Entry* entry = disc->volume().find("car/lod/" + name);
@@ -844,6 +846,7 @@ TEST(disc_car_speed_parts) {
     for (const auto& disc : test::discs()) {
         if (disc->info().serial.rfind("SCUS_973.28", 0) != 0) continue;
         std::string list;
+        for (const std::string& d : disc->volume().list_dir("car/")) { std::printf("dir %s:", d.c_str()); int n = 0; for (auto& x : disc->volume().list_dir("car/" + d)) if (n++ < 8) std::printf(" %s", x.c_str()); std::printf(" (%d)\n", n); }
         for (const std::string& name : disc->volume().list_dir("car/lod/")) {
             if (name.find('.') != std::string::npos) continue;
             const gt3r::Volume::Entry* entry = disc->volume().find("car/lod/" + name);
@@ -891,6 +894,7 @@ TEST(disc_car_steering_wheels_and_levers) {
     for (const auto& disc : test::discs()) {
         if (disc->info().serial.rfind("SCUS_973.28", 0) != 0) continue;
         std::string wheels, levers;
+        for (const std::string& d : disc->volume().list_dir("car/")) { std::printf("dir %s:", d.c_str()); int n = 0; for (auto& x : disc->volume().list_dir("car/" + d)) if (n++ < 8) std::printf(" %s", x.c_str()); std::printf(" (%d)\n", n); }
         for (const std::string& name : disc->volume().list_dir("car/lod/")) {
             if (name.find('.') != std::string::npos) continue;
             const gt3r::Volume::Entry* entry = disc->volume().find("car/lod/" + name);
@@ -981,4 +985,38 @@ TEST(disc_course_color_animations) {
             CHECK(wet.size() == 1);
         }
     }
+}
+// Prologue's moving car parts (docs/formats/prologue.md "Cars"): the Gran Turismo 3 car files whose bodies draw under the
+// callback's ids 1-6 (op 0x06 with op 0x35, morphed by the value) or ids 7-10's branches, at the nearest level; the race keeps
+// them out of the body and draws them by each car's values (CarVisual::build_gt3, prologue_morph_values).
+TEST(disc_prologue_car_morphs) {
+    if (test::discs().empty()) SKIP("set GT4R_DISC");
+    bool ran = false;
+    for (const auto& disc : test::discs()) {
+        if (disc->info().serial != "SCPS_150.55") continue;
+        std::string list;
+        for (const std::string& name : disc->volume().list_dir("car/lod")) {
+            const gt3r::Volume::Entry* entry = disc->volume().find("car/lod/" + name);
+            if (!entry) continue;
+            Bytes f = disc->volume().read(*entry);
+            // (toyt0030's info block is named CIF0: CarVisual::build_gt3 takes it as GTCI.)
+            if (f.size() >= 0x40 && rd32(f, 4) + 4 <= f.size() && std::memcmp(f.data() + rd32(f, 4), "CIF0", 4) == 0) std::memcpy(f.data() + rd32(f, 4), "GTCI", 4);
+            if (!gt3r::CarFile::is_car(f)) continue;
+            gt3r::CarModelOptions o;
+            o.lod = -1;
+            std::vector<gt3r::gtm1::MorphDraws> m;
+            o.morphs = &m;
+            gt3r::load_car_model(f, o, name);
+            if (m.empty()) continue;
+            std::string ids;
+            for (int id : m[0].ids()) ids += (ids.empty() ? "" : " ") + std::to_string(id);
+            for (int id : m[0].branch_ids()) ids += (ids.empty() ? "b" : " b") + std::to_string(id);
+            list += " " + name + "(" + ids + ")";
+        }
+        std::printf("  bodies with callback parts (level 0's ids, b: under a branch):%s\n", list.c_str());
+        CHECK(list == " chry0002(6) lnca0001(3 4) lnca0002(3 4) mits0015(1 2 3 4) niss0013(3 4) peug0001(1 2 3 4) toyt0009(7 b7 b8 b10) "
+                      "toyt0023(1 2 3 4)");
+        ran = true;
+    }
+    if (!ran) SKIP("no Gran Turismo 4 Prologue disc");
 }

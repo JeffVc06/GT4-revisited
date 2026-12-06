@@ -165,6 +165,33 @@ places (`~/gt4re-out/prologue8/shots/m_cmp.png`). The car's shadows go with its 
 in-car view's own car has none (the original's grid shows none; with mount 0's place ours showed its front edge).
 The menus' 3D car (car faces) takes these files too.
 
+**Moving parts** ✔: the car's callback (`CarModel::Callback::vf2` 0x40EBE8, jump table 0x577050, 46 ids) answers op 0x06 from
+values `RaceCarModel::vf3` (0x3A59D0) sets on it each frame. They are Gran Turismo Concept's ids (the shared engine's
+car_model.md "Callback morphs"), with no slot map: each wheel and part is taken by its own number.
+
+| id | the value | from |
+|---|---|---|
+| 0 | the brake (callback +0x04) | |
+| 1-4 | 0.5 + 0.5 x wheel id − 1's flap, blended between the last step and this one (+0x10 + 4 k) | 0x3B3468 |
+| 5 | the steering (+0x20), blended the same way | 0x3B34C0 |
+| 6, 42-45 | the speed part's value 0, and 0-3 (+0x24 + 4 k; filled until a part is past the kind's, as Gran Turismo 4's) | 0x3B1F58 |
+| 7 | the pod's lean (+0x34), or its nod (+0x38) in branch 1 while the lean is exactly 0.5 | 0x3C4010 |
+| 8 | the pod's lamps: the branch +0x3C, the weight +0x40 | 0x3C3F48 (when byte +0x32 of the block at +0x10 is 1, 0x3C39F8) |
+| 9, 10 | +0x44, +0x48 | 0x3C40C0, 0x3C4100 |
+
+The speed part (0x3B1F58, the kind at the parameter block's +0xE84, `CarPart::part_kind`): kind 1 or 2 one part, kind 3 two, kind 4 four, others none; kinds
+1-3 give F +0x514 and +0x518, kind 4 Gran Turismo 4's four values from them (0x3F2E10, model.md "The car's callback").
+Prologue has no callbacks 46 or 47, and no steering wheel turn or lever.
+
+Eight car files draw under these ids (test `disc_prologue_car_morphs`, level 0): mud flaps on ids 1-4 (`mits0015`,
+`peug0001`, `toyt0023`) or 3-4 (`lnca0001`, `lnca0002`, `niss0013`), a rising spoiler on id 6 (`chry0002`), the pod's tail
+under id 7 and its lamps and faces under ids 7, 8 and 10's branches (`toyt0009`). Of these, the car list races three: the
+Lancer Evolution IV, Celica and Delta HF Integrale rally cars. Ours: `CarVisual::build_gt3` keeps those draws out of the body
+(the engine's `gtm1::MorphDraws`), and each car's motion makes them again when its values change
+(`CarVisual::prologue_morph_values`: ids 1-4 from the flaps, 6 from the speed part; the session fills both). The others keep
+the callback's defaults (5 straight ahead; 🔎 the pod's values 7-10 not followed). Picture: the Celica's rear flaps swinging
+at 125 km/h at Tsukuba, three frames 20 apart (`~/gt4re-out/prologue/morph/celica_flaps.png`).
+
 ## The program ✅ recognized, ✔ tables as values
 
 `CORE.GT4`: load 0x100000, entry 0x106A98, 4,901,192 bytes; 13,831 functions, 510 classes with

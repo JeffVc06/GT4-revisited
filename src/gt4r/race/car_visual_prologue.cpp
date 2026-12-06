@@ -85,7 +85,24 @@ void CarVisual::build_gt3(ByteSpan file_in, const Options& opt, const std::strin
         o.wheel_spec = ws;
         o.effects = brake == 0; // (the shadows' nodes)
         o.even_menu_rim_light = true; // (a menus' rim stood in turns with the wheel: its painted light evened out)
+        // The draws the car's callback moves or picks, kept out of both bodies (the first load's kept).
+        std::vector<gt3r::gtm1::MorphDraws> morphs;
+        o.morphs = &morphs;
         scene::Model all = gt3r::load_car_model(file, o, name);
+        if (brake == 0 && !morphs.empty()) {
+            scene::Model mm; // the pictures the draws use, then the draws at the callback's defaults
+            mm.name = name + "/morph";
+            std::vector<int> map(all.textures.size(), -1);
+            for (const gt3r::gtm1::MorphDraws& md : morphs)
+                for (int t : md.textures())
+                    if (size_t(t) < map.size() && map[size_t(t)] < 0) map[size_t(t)] = int(mm.textures.size()), mm.textures.push_back(all.textures[size_t(t)]);
+            for (gt3r::gtm1::MorphDraws& md : morphs) {
+                md.map_textures(map);
+                for (scene::Mesh& m : md.meshes(gt3r::gtm1::kCarCallbackDefaults)) mm.meshes.push_back(std::move(m));
+            }
+            gt3_morphs_ = std::move(morphs);
+            if (!mm.meshes.empty()) to_gpu(gt3_morph_, std::move(mm), true); // (its pictures numbered as the draws have them)
+        }
         if (brake == 0) {
             static const char* const kNodes[3] = {"node1", "node6", "node5"};
             for (size_t k = 0; k < 3; ++k) shadow_src_[k] = scene::extract(all, [k](const scene::Mesh& m) { return m.name == kNodes[k]; });

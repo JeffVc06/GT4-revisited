@@ -891,13 +891,14 @@ void CarVisual::animate(float seconds) {
 }
 
 std::unique_ptr<CarVisual::Motion> CarVisual::make_motion() const {
-    if (!moving_) return nullptr;
+    if (!moving_ && !gt3_morph_) return nullptr;
     auto m = std::make_unique<Motion>();
     restart_motion(*m);
     return m;
 }
 
 void CarVisual::restart_motion(Motion& m) const {
+    m.callback = gt3r::gtm1::kCarCallbackDefaults, m.morph.reset();
     if (!moving_) return;
     m.state = mdls::ScriptState(moving_->script);
     m.time_ms = 0;
@@ -939,7 +940,26 @@ std::vector<render::Mat4> CarVisual::part_matrices(const mdls::ScriptState& st, 
     return out;
 }
 
+gt3r::gtm1::CarCallback CarVisual::prologue_morph_values(const MotionInput& in) {
+    gt3r::gtm1::CarCallback v = gt3r::gtm1::kCarCallbackDefaults;
+    for (size_t k = 0; k < 4; ++k) v.phase[k + 1] = 0.5f + 0.5f * in.flaps[k];
+    v.phase[6] = in.speed_parts[0];
+    return v;
+}
+
 void CarVisual::step_motion(Motion& m, float seconds, const MotionInput& in) const {
+    // A Prologue car's moved draws, made again when its callback's values change.
+    if (gt3_morph_ && gt3_morph_->valid()) {
+        const gt3r::gtm1::CarCallback v = prologue_morph_values(in);
+        if (!m.morph || v != m.callback) {
+            if (!m.morph) m.morph = std::make_unique<render::GpuModel>(*ctx_, *gt3_morph_);
+            std::vector<scene::Mesh> meshes;
+            for (const gt3r::gtm1::MorphDraws& md : gt3_morphs_)
+                for (scene::Mesh& mesh : md.meshes(v)) meshes.push_back(std::move(mesh));
+            m.morph->update_geometry(meshes);
+            m.callback = v;
+        }
+    }
     if (!moving_) return;
     const Moving& mv = *moving_;
     // The model's time in milliseconds, trunc(1000 x the step) a step (0x451110); the game's values; the per-step and draw
@@ -1144,6 +1164,12 @@ void CarVisual::add_items(std::vector<render::DrawItem>& items, const CarState& 
         render::DrawItem it{m, body, lod};
         it.far_whole = true;
         items.push_back(it);
+        // (A Prologue car's draws its callback moves: mud flaps, a rising spoiler.)
+        if (const render::GpuModel* morph = motion && motion->morph ? motion->morph.get() : gt3_morph_.get(); morph && morph->valid()) {
+            render::DrawItem mi{morph, body, lod};
+            mi.far_whole = true;
+            items.push_back(mi);
+        }
         // (The shapes the body's script moves: a pace car's light bar; the 1886 Benz's flywheel and belts.)
         if (moving_) {
             const size_t b = s.brake_lamps ? 1 : 0;

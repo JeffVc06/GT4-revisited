@@ -1161,6 +1161,17 @@ void Session::publish(size_t i) {
                 if (part < F()) break;
                 s.speed_parts[k] = part.host();
             }
+        } else if (prologue_ && i < prologue_feel_.size() && i < prologue_cars_.size()) {
+            // Prologue's (RaceCarModel::vf3 0x3A59D0 with 0x3B1F58): wheel k's flap and part k, no slot map; the part by
+            // Gran Turismo 4's rule for kinds 1-4, none for the others.
+            for (size_t k = 0; k < 4; ++k) s.flaps[k] = c.w[k].flap.host();
+            const u8 pk = prologue_cars_[i].part_kind;
+            const sim::prologue::FeelPart& f = prologue_feel_[i];
+            for (size_t k = 0; k < 4; ++k) {
+                const F part = rules::speed_part_value(pk <= 4 ? pk : 0, f.part_state, f.part.speed_part_state2, int(k));
+                if (part < F()) break;
+                s.speed_parts[k] = part.host();
+            }
         }
     }
     float v = 0;
