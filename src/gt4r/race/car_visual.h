@@ -18,6 +18,7 @@
 #include "race/occluder.h"
 #include "race/wheel_fx.h"
 #include "gt4r/formats/model/model_script.h"
+#include "formats/model/gtm1.h"
 #include "render/gpu_model.h"
 #include "render/view3d.h"
 
@@ -140,11 +141,16 @@ public:
         std::vector<render::Mat4> turns;                       // per turned part: its matrix in the model's frame
         std::vector<float> shown;                              // per blend weight: the one the shapes show
         std::array<std::unique_ptr<render::GpuModel>, 2> band; // those shapes (per brake lamp state), made at the first change
+        // A Prologue car's (a Gran Turismo 3 car file): the callback's values its morphed draws were last made with, and
+        // those draws (made at the first change).
+        gt3r::gtm1::CarCallback callback = gt3r::gtm1::kCarCallbackDefaults;
+        std::unique_ptr<render::GpuModel> morph;
     };
     // The game's values the script reads (CarModel +0x40, +0x48, +0x74, +0x78): the brake, the engine's speed (RaceCarModel
     // vf22 0x451AB0: int(F +0x738); 0 in a showroom), the driver's two pedals (vf31; 0 when the cockpit gives none). And the
     // flaps by wheel slot the callbacks 1-4 weigh their shapes by (CarModel +0x4C + 4 slot, RaceCarModel::vf3: CarState::flaps),
     // and the speed part's values by slot the callbacks 6 and 42-45 do (CarModel +0x64 + 4 slot: CarState::speed_parts).
+    // A Prologue car takes them by wheel and by part (its callback's ids 1-4 and 6, prologue_morph_values).
     struct MotionInput {
         float brake = 0, engine_rpm = 0, pedal_left = 0, pedal_right = 0;
         bool brake_lamps = false;
@@ -162,6 +168,10 @@ public:
     // `seconds` on: the model's time (+0x34 in milliseconds, trunc(1000 x the step), 0x451110), the script's per-step and
     // draw entries with the values, the parts' matrices and the blended shapes from its registers.
     void step_motion(Motion& m, float seconds, const MotionInput& in) const;
+    // A Prologue car's callback values from a car's (CarModel::Callback::vf2 0x40EBE8 over the values RaceCarModel::vf3
+    // 0x3A59D0 sets): ids 1-4 0.5 + 0.5 x wheel id - 1's flap (0x3B3468), 6 the speed part's value 0 (0x3B1F58), the
+    // others the defaults (5 straight ahead; 7-10 the pod's, 🔎 its own values not followed).
+    static gt3r::gtm1::CarCallback prologue_morph_values(const MotionInput& in);
     // `motion`: this car's moving parts (null: at rest, as a still draw).
     void add_items(std::vector<render::DrawItem>& items, const CarState& s, const render::Vec3& eye, float step = 1.0f / 60,
                    const LodView* view = nullptr, bool wheels = true, const Motion* motion = nullptr) const;
@@ -316,6 +326,11 @@ private:
     void split_band(gt3r::scene::Model& m, const std::vector<gt3r::scene::Model>& ends, Moving::Band& band);
     std::vector<render::Mat4> part_matrices(const mdls::ScriptState& st, const MotionInput& in) const;
     std::unique_ptr<Moving> moving_;
+    // A Prologue car's draws that its callback moves (op 0x06 ids 1-6 with op 0x35: the mud flaps, aerials and rising
+    // spoilers) or picks (ids 7-10: the pod's), per level, kept out of the body; and a model of them at the callback's
+    // defaults (their pictures, then their meshes), drawn when the car has no motion.
+    std::vector<gt3r::gtm1::MorphDraws> gt3_morphs_;
+    std::unique_ptr<render::GpuModel> gt3_morph_;
     int lamp_level_ = 0;
     std::vector<std::pair<int, float>> lamp_flash_; // per lit-list lamp: its flashing pattern (0 none) and phase
     std::array<float, 2> flash_time_{};             // the two patterns' times
